@@ -1,0 +1,10 @@
+build/
+out/
+.vs/
+.idea/
+*.user
+*.log
+*.exe
+*.obj
+*.pdb
+
