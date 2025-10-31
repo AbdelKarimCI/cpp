@@ -1,122 +1,78 @@
-# Facturation multi-plateforme en C++20
+# Facturation multi-plateforme en C++23
 
-Ce dépôt propose un ensemble cohérent d'applications de facturation (clients, produits, factures, lignes de facture) réalisées en C++20 en s'appuyant uniquement sur des technologies disponibles au 20 juin 2021. L'objectif est de montrer comment capitaliser sur les nouveautés du langage et sur un éventail de frameworks pour couvrir plusieurs formes d'applications : console, API HTTP, serveur web orienté UI, et client desktop Qt.
+Ce dépôt illustre une suite cohérente d'applications de facturation (clients, produits, factures, lignes) construite autour d'un noyau métier C++ partageable. En 2025, le projet bascule sur C++23, adopte Boost.Asio/Beast 2025 et s'équipe de presets CMake ainsi que d'une intégration continue multi-plateforme.
 
-## Points clés
+## Points clés 2025
 
-- **C++20** : concepts, `std::format`, `std::ranges`, `std::jthread`, `std::chrono` calendaire… exploités dans tout le code.
-- **Domaine partagé** : bibliothèque `invoice_core` avec dépôt en mémoire thread-safe, service métier et jeux de données de démonstration.
-- **Applications incluses**
-  - `invoice_console` : interface CLI interactive avec rafraîchissement automatique grâce à `std::jthread`.
-  - `invoice_api` : API REST JSON (Boost.Asio/Beast) fournissant clients et factures.
-  - `invoice_web` : serveur HTML léger (Boost.Asio/Beast) affichant un tableau de bord réactif.
-  - `invoice_desktop` : application Qt Widgets pour Windows/macOS/Linux (Qt 5.12+).
-- **Tests** : suite minimale (`invoice_tests`) illustrant l'utilisation des ranges pour valider des cas métiers.
+- **C++23 activé partout** : contraintes `requires`, `std::expected`, `std::ranges` et `std::format` prêts à l'emploi pour étendre le domaine.
+- **Chaîne outillée modernisée** : CMake 3.28+, presets Ninja (`linux-*`, `windows-*`) et workflow GitHub Actions (Ubuntu/Windows) qui configure, construit et exécute `ctest`.
+- **Pile réseau Boost 1.88 (2025)** : `invoice_api` et `invoice_web` reposent sur Asio/Beast actualisés.
+- **Noyau partagé** : bibliothèque `invoice_core` avec dépôt in-memory thread-safe, service métier et données de démonstration déterministes.
+- **Applications livrées**
+  - `invoice_console` : CLI interactive rafraîchie en continu via `std::jthread`.
+  - `invoice_api` : API REST JSON Boost.Beast, endpoints lecture-only prêts pour POST/PUT.
+  - `invoice_web` : serveur HTML synchrone affichant un tableau de bord.
+  - `invoice_desktop` : client Qt Widgets optionnel (Qt 5.15+ conseillé).
+- **Tests** : exécution via `ctest` couvrant agrégations et invariants du domaine.
 
-## Organisation du projet
+## Organisation
 
 ```
 .
-├── CMakeLists.txt          # Racine CMake (C++20 obligatoire)
-├── libs/invoice            # Bibliothèque métier partagée
-├── apps                    # Applications (console, API, web, desktop)
-├── tests                   # Tests fonctionnels simples
-└── docs                    # Notes d'historique en plusieurs langues
+├── CMakeLists.txt          # Configuration racine (C++23, options des applications)
+├── CMakePresets.json       # Presets Ninja Linux/Windows (Debug & Release)
+├── libs/invoice            # Bibliothèque métier + données d'exemple
+├── apps                    # Console / API REST / Web HTML / Desktop Qt
+├── tests                   # Tests fonctionnels de validation
+└── docs                    # Notes d'historique multilingues
 ```
 
 ### Bibliothèque `invoice_core`
 
-- Entités (`Client`, `Product`, `Invoice`, `InvoiceLine`) avec calculs agrégés.
-- Concept `invoice::repository` validant toute implémentation de dépôt.
-- `invoice::InMemoryRepository` : dépôt thread-safe basé sur `std::shared_mutex`.
-- `invoice::InvoiceService` : façade métier avec formatage, agrégations et outils de filtrage (`std::ranges`).
-- `invoice::sample::load_into` : graines de données déterministes pour tous les scénarios.
+- Entités (`Client`, `Product`, `Invoice`, `InvoiceLine`) avec calculs sur `std::chrono::year_month_day`.
+- Concept `invoice::repository` validant toute implémentation (in-memory, SQL, etc.).
+- `invoice::InMemoryRepository` thread-safe (`std::shared_mutex`) avec seeds reproductibles.
+- `invoice::InvoiceService` centralise agrégations, filtrage `std::ranges` et formats ISO 8601 (`std::format`).
 
-## Compilation
+## Construction avec CMake Presets
 
-Le projet utilise CMake ≥ 3.19.
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-```
-
-Options utiles :
-
-- `-DBUILD_CONSOLE_APP=OFF`, `-DBUILD_API_APP=OFF`, etc. pour restreindre les cibles.
-- `-DBUILD_DESKTOP_APP=ON` pour activer la cible Qt (cf. dépendances).
-
-### Dépendances externes
-
-- **Boost 1.74+** (Asio & Beast) pour `invoice_api` et `invoice_web`.
-- **Qt 5.12+ Widgets** pour `invoice_desktop` (désactivé par défaut).
-- Un compilateur compatible C++20 (MSVC 19.28+, GCC 10+, Clang 11+).
-
-### Exemples d'exécution
-
-#### Console
+Prérequis : CMake ≥ 3.28, Ninja, compilateur C++23 (MSVC 19.40+, GCC 13+, Clang 17+), Boost 1.88+ disponible sur le système.
 
 ```bash
-cmake --build build --target invoice_console
-./build/apps/console/invoice_console
+# Linux
+cmake --preset linux-release
+cmake --build --preset linux-release
+ctest --preset linux-release
+
+# Windows (PowerShell)
+cmake --preset windows-release
+cmake --build --preset windows-release
+ctest --preset windows-release
 ```
 
-Fonctionnalités : menu interactif, formatage des factures (`std::format`), rafraîchissement automatique via `std::jthread`.
+Options utiles : `-DBUILD_CONSOLE_APP=OFF`, `-DBUILD_API_APP=OFF`, `-DBUILD_WEB_APP=OFF`, `-DBUILD_DESKTOP_APP=ON`.
 
-#### API REST
+## Détails par application
 
-```bash
-cmake --build build --target invoice_api
-./build/apps/api/invoice_api 8080
-```
+- **Console** (`apps/console`) : navigation par menu, rendu formaté (`std::format`), annulation douce via `std::jthread`.
+- **API REST** (`apps/api`) : endpoints `GET /health`, `/api/clients`, `/api/clients/{id}`, `/api/invoices`, `/api/invoices/{id}`. Stack Boost.Asio + Beast 1.88.
+- **Serveur web** (`apps/web`) : génération HTML synchrone, même pile réseau que l'API.
+- **Desktop Qt** (`apps/desktop`) : cible optionnelle, nécessite Qt Widgets 5.15+ ou 6.x (`BUILD_DESKTOP_APP=ON`).
 
-Endpoints disponibles :
+## Intégration continue
 
-- `GET /health`
-- `GET /api/clients`
-- `GET /api/clients/{id}`
-- `GET /api/invoices`
-- `GET /api/invoices/{id}`
+Le workflow `.github/workflows/ci.yml` :
 
-#### Tableau de bord web
+1. Installe Ninja (apt/Chocolatey) et g++-13 sur Ubuntu.
+2. Configure via presets (`linux-release` / `windows-release`).
+3. Construit puis exécute `ctest` avec `CTEST_OUTPUT_ON_FAILURE=1`.
 
-```bash
-cmake --build build --target invoice_web
-./build/apps/web/invoice_web 8081
-```
+## Pistes d'évolution
 
-Accéder ensuite à `http://localhost:8081` pour visualiser les totaux et factures.
-
-#### Desktop Qt
-
-```bash
-cmake -S . -B build-desktop -DBUILD_DESKTOP_APP=ON -DCMAKE_PREFIX_PATH="chemin/vers/Qt"
-cmake --build build-desktop --target invoice_desktop
-```
-
-L'application affiche les totaux par client et les factures dans des tables Qt Widgets.
-
-#### Tests
-
-```bash
-cmake --build build --target invoice_tests
-ctest --test-dir build
-```
-
-## Technologies mises en avant (≤ juin 2021)
-
-- C++20 : concepts, ranges, chrono calendaire, `std::format`, `std::jthread`.
-- Boost.Asio & Boost.Beast (1.74, 2020) pour la pile réseau.
-- Qt 5.12 (2018) pour l'interface graphique multiplateforme.
-- CMake 3.19 (2020) pour la configuration multi-cibles.
-
-## Aller plus loin
-
-- Ajouter une persistance (SQLite/ODB, soci) en implémentant le concept `invoice::repository`.
-- Étendre l'API avec POST/PUT et WebSocket (Boost.Beast, 2021) pour un suivi en temps réel.
-- Porter l'interface web vers Wt 4.x ou une SPA (Emscripten + ImGui) pour d'autres approches C++.
+- Ajouter une implémentation `invoice::repository` persistante (SQLite, PostgreSQL) et tirer parti de `std::expected`.
+- Étendre l'API vers des opérations d'écriture (POST/PUT/DELETE) avec validation côté service.
+- Explorer HTTP/3 Beast ou l'intégration REST asynchrone à base de `co_await`.
 
 ## Licence
 
-Projet distribuée sous licence MIT (à compléter selon vos besoins).
-
+Distribué sous licence MIT.

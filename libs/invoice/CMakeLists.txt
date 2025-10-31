@@ -8,11 +8,10 @@ target_include_directories(invoice_core
         $<INSTALL_INTERFACE:include>
 )
 
-target_compile_features(invoice_core PUBLIC cxx_std_20)
+target_compile_features(invoice_core PUBLIC cxx_std_23)
 
 if (MSVC)
     target_compile_options(invoice_core PRIVATE /permissive- /Zc:preprocessor /utf-8)
 else()
     target_compile_options(invoice_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
-
